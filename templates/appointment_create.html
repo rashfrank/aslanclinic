@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fa-solid fa-plus me-2"></i>Новая запись</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">ИИН пациента</label>
+                        <input type="text" name="iin" class="form-control" maxlength="12" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">ФИО пациента</label>
+                        <input type="text" name="full_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Телефон</label>
+                        <input type="text" name="phone" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Врач</label>
+                        <select name="doctor_id" class="form-select" required>
+                            {% for doctor in doctors %}
+                            <option value="{{ doctor.id }}">{{ doctor }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата и время</label>
+                        <input type="datetime-local" name="date_time" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Жалобы / Заметки</label>
+                        <textarea name="notes" class="form-control" rows="3"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Сохранить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

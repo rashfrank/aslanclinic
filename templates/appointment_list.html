@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>Список записей</h4>
+    <a href="{% url 'emhana:appointment_create' %}" class="btn btn-success">
+        <i class="fa-solid fa-plus"></i> Новая запись
+    </a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="text" id="iin-search" class="form-control" 
+               placeholder="Поиск по ИИН..." value="{{ iin_search }}">
+    </div>
+    <form method="get" class="col-md-8 row g-2">
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">Все статусы</option>
+                <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>Ожидает</option>
+                <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>Завершён</option>
+                <option value="cancelled" {% if request.GET.status == 'cancelled' %}selected{% endif %}>Отменён</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="doctor_id" class="form-select">
+                <option value="">Все врачи</option>
+                {% for doctor in doctors %}
+                <option value="{{ doctor.id }}" {% if request.GET.doctor_id == doctor.id|stringformat:"s" %}selected{% endif %}>{{ doctor }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <input type="date" name="date_from" class="form-control" value="{{ request.GET.date_from }}">
+        </div>
+        <div class="col-md-2">
+            <input type="date" name="date_to" class="form-control" value="{{ request.GET.date_to }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Фильтр</button>
+        </div>
+    </form>
+</div>
+
+<div class="card shadow-sm">
+    <table class="table table-hover mb-0" id="appointments-table">
+        <thead class="table-light">
+            <tr>
+                <th>Пациент</th>
+                <th>Врач</th>
+                <th>Дата и время</th>
+                <th>Статус</th>
+                <th>Заметки</th>
+            </tr>
+        </thead>
+        <tbody id="appointments-body">
+            {% for appt in appointments %}
+            <tr>
+                <td>{{ appt.patient.full_name }}<br><small class="text-muted">{{ appt.patient.iin }}</small></td>
+                <td>{{ appt.doctor }}</td>
+                <td>{{ appt.date_time|date:"d.m.Y H:i" }}</td>
+                <td>
+                    {% if appt.status == 'pending' %}
+                        <span class="badge bg-warning text-dark">Ожидает</span>
+                    {% elif appt.status == 'completed' %}
+                        <span class="badge bg-success">Завершён</span>
+                    {% else %}
+                        <span class="badge bg-danger">Отменён</span>
+                    {% endif %}
+                </td>
+                <td>{{ appt.notes|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted">Записей нет</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<nav class="mt-3">
+    <ul class="pagination justify-content-center">
+        {% if appointments.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ appointments.previous_page_number }}&status={{ request.GET.status }}&doctor_id={{ request.GET.doctor_id }}&date_from={{ request.GET.date_from }}&date_to={{ request.GET.date_to }}">Назад</a>
+        </li>
+        {% endif %}
+        <li class="page-item disabled">
+            <span class="page-link">Страница {{ appointments.number }} из {{ appointments.paginator.num_pages }}</span>
+        </li>
+        {% if appointments.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ appointments.next_page_number }}&status={{ request.GET.status }}&doctor_id={{ request.GET.doctor_id }}&date_from={{ request.GET.date_from }}&date_to={{ request.GET.date_to }}">Вперёд</a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let searchTimer;
+document.getElementById('iin-search').addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    const iin = this.value;
+    searchTimer = setTimeout(function() {
+        fetch(`/appointments/?iin=${iin}`, {
+            headers: {'x-requested-with': 'XMLHttpRequest'}
+        })
+        .then(r => r.json())
+        .then(data => {
+            const tbody = document.getElementById('appointments-body');
+            if (data.results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Записей нет</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.results.map(a => {
+                const status = a.status === 'completed' 
+                    ? '<span class="badge bg-success">Завершён</span>'
+                    : a.status === 'pending'
+                    ? '<span class="badge bg-warning text-dark">Ожидает</span>'
+                    : '<span class="badge bg-danger">Отменён</span>';
+                const dt = new Date(a.date_time).toLocaleString('ru-RU');
+                return `<tr>
+                    <td>${a.patient__full_name}<br><small class="text-muted">${a.patient__iin}</small></td>
+                    <td>${a.doctor__user__first_name} ${a.doctor__user__last_name} (${a.doctor__specialty})</td>
+                    <td>${dt}</td>
+                    <td>${status}</td>
+                    <td>${a.notes || '-'}</td>
+                </tr>`;
+            }).join('');
+        });
+    }, 400);
+});
+</script>
+{% endblock %}
